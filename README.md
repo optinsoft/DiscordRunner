@@ -298,10 +298,6 @@ DiscordRunner/
     └── app.manifest        ← asInvoker (elevation on demand)
 ```
 
-## Author
-
-Vitaly Yakovlev, [optinsoft](https://github.com/optinsoft)
-
 ## License
 
 See [LICENSE](LICENSE).
