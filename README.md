@@ -1,7 +1,7 @@
 # DiscordRunner
 
 A tray utility that launches the desktop Discord client with all of its traffic routed
-through a SOCKS5 proxy. DPI blocking bypass: the official client has no proxy support
+through a SOCKS5 proxy. The official client has no proxy support
 and strips proxy settings from the environment, so traffic is redirected at the IP level
 through a virtual **Wintun** adapter.
 
