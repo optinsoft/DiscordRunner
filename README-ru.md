@@ -303,10 +303,6 @@ DiscordRunner/
     └── app.manifest        ← asInvoker (повышение прав по требованию)
 ```
 
-## Автор
-
-Vitaly Yakovlev, [optinsoft](https://github.com/optinsoft)
-
 ## License
 
 Читайте [LICENSE](LICENSE).
