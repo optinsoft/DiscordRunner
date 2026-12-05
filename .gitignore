@@ -1,0 +1,28 @@
+# --- Build output ---
+build/
+installer/Output/
+
+# --- Compiled artifacts ---
+*.exe
+*.dll
+*.obj
+*.pdb
+*.ilk
+*.idb
+*.res
+*.lib
+*.exp
+
+# --- MSVC / IDE ---
+.vs/
+ipch/
+*.vcxproj.user
+*.suo
+*.user
+
+# --- Logs / crash dumps (per-user data lives in %LOCALAPPDATA%, but just in case) ---
+*.log
+*.dmp
+
+# --- Scratch files / screenshots ---
+Temp/
