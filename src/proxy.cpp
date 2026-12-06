@@ -288,14 +288,20 @@ static void handle_tcp_conn(SOCKET c) {
     if (!redir_lookup(REDIR_TCP, peer.sin6_addr.u.Byte, xport, &ri)) { close2(c); return; }
     if (ri.pid == GetCurrentProcessId()) { close2(c); return; }   /* reflection of our own dial - do not loop */
 
-    bool v6 = !ip16_v4(ri.orig_ip);
-    SOCKET d = socket(v6 ? AF_INET6 : AF_INET, SOCK_STREAM, 0);
-    if (d == INVALID_SOCKET) { close2(c); return; }
-    set_nodelay(c); set_nodelay(d);
-    bind_physical(d, v6);
-
     char ip[64]; ip2str(ri.orig_ip, ip, sizeof ip);
     bool via_proxy = ri.is_target == 1;
+    /* Dial socket family:
+       - SOCKS5 path: the PROXY's family (the target family is encoded in the SOCKS5
+         request as ATYP 1/4 and may differ, e.g. an IPv6 target via an IPv4 proxy -
+         otherwise the v6-family socket fails to connect to a v4 proxy with
+         WSAEAFNOSUPPORT, 10047);
+       - direct path: the TARGET's family. */
+    bool d6 = via_proxy ? (g_cfg.proxy_addr.ss_family == AF_INET6)
+                        : !ip16_v4(ri.orig_ip);
+    SOCKET d = socket(d6 ? AF_INET6 : AF_INET, SOCK_STREAM, 0);
+    if (d == INVALID_SOCKET) { close2(c); return; }
+    set_nodelay(c); set_nodelay(d);
+    bind_physical(d, d6);
     if (via_proxy) {
         const char* why = NULL;
         if (connect(d, (const sockaddr*)&g_cfg.proxy_addr, sizeof g_cfg.proxy_addr) != 0) {

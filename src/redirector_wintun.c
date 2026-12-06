@@ -430,6 +430,9 @@ static void set_mtu(NET_LUID luid, ADDRESS_FAMILY fam, ULONG mtu) {
 
 /* ---------- public API ---------- */
 
+/* used below: skip IPv6 capture when there is no usable IPv6 default route */
+REDIR_API uint32_t redir_physical_ifindex(int ipv6);
+
 REDIR_API int redir_start(const redir_options *o) {
     if (!o || !o->tcp_port) return ERROR_INVALID_PARAMETER;
     if (InterlockedCompareExchange(&g_running, 1, 0)) return ERROR_ALREADY_EXISTS;
@@ -454,10 +457,17 @@ REDIR_API int redir_start(const redir_options *o) {
 
     /* routes last: the reader is already running */
     add_address(g_luid, AF_INET,  o->tun_ipv4 ? o->tun_ipv4 : "10.66.66.1", 24);
-    add_address(g_luid, AF_INET6, o->tun_ipv6 ? o->tun_ipv6 : "fd66:6666::1", 64);
-    set_mtu(g_luid, AF_INET, 1500); set_mtu(g_luid, AF_INET6, 1500);
+    set_mtu(g_luid, AF_INET, 1500);
     add_route(g_luid, AF_INET, 0x00, 1);  add_route(g_luid, AF_INET, 0x80, 1);      /* 0.0.0.0/1, 128.0.0.0/1 */
-    add_route(g_luid, AF_INET6, 0x00, 1); add_route(g_luid, AF_INET6, 0x80, 1);     /* ::/1, 8000::/1 */
+
+    /* IPv6 is captured only when the machine has a usable IPv6 default route:
+       otherwise v6 traffic would be blackholed by the tunnel (every v6 dial would
+       time out instead of the OS falling back to IPv4 - IPv4 becomes preferred). */
+    if (redir_physical_ifindex(1) != 0) {
+        add_address(g_luid, AF_INET6, o->tun_ipv6 ? o->tun_ipv6 : "fd66:6666::1", 64);
+        set_mtu(g_luid, AF_INET6, 1500);
+        add_route(g_luid, AF_INET6, 0x00, 1); add_route(g_luid, AF_INET6, 0x80, 1); /* ::/1, 8000::/1 */
+    }
     return 0;
 }
 

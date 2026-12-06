@@ -264,6 +264,9 @@ task, the shortcuts, the files and the "Apps & features" entry; the per-user dat
    its own process as loop protection).
 4. Relay replies go through the tunnel from the local port; the redirector recognizes them
    by the source port and unwraps them into a "server reply" for the application.
+5. **IPv4 is preferred**: IPv6 `/1` routes are installed only when the machine has a
+   usable IPv6 default route on a physical interface. Otherwise all traffic (including
+   v6 DNS answers) resolves to IPv4 dial-outs - no blackholed IPv6 dials.
 5. Discord is started; when it exits, the adapter, addresses and routes are removed.
 
 ## Limitations

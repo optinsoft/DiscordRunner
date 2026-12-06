@@ -5,7 +5,7 @@
 ;   1. cmake -B build -A x64 -DWINTUN_DIR=C:/Projects/wintun
 ;      cmake --build build --config Release
 ;   2. makensis installer\setup.nsi
-; Result: installer\Output\DiscordRunner-1.0.0-setup.exe
+; Result: installer\Output\DiscordRunner-1.0.1-x64-setup.exe
 ;
 ; Per-user install (like modern Electron apps: Discord, VS Code):
 ;   - installs to %LOCALAPPDATA%\DiscordRunner
@@ -14,7 +14,7 @@
 ; =============================================================
 
 !define PRODUCT_NAME      "DiscordRunner"
-!define PRODUCT_VERSION   "1.0.0"
+!define PRODUCT_VERSION   "1.0.1"
 !define NSIS_ARCH         "x64"   ; the app is built x64-only (cmake -A x64)
 !define PRODUCT_PUBLISHER "DiscordRunner"
 
