@@ -62,7 +62,7 @@ DiscordRunner.exe 1.2.3.4:1080          # без схемы тоже работ�
 
 ```json
 {
-  "proxy": "socks5://192.168.1.204:1083",
+  "proxy": "socks5://127.0.0.1:1080",
   "listen": 7800,
   "no_udp": false,
   "notify": true,
