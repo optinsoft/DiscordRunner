@@ -23,11 +23,11 @@ add_executable(DiscordRunner
     src/app.rc
 )
 target_include_directories(DiscordRunner PRIVATE src)
-target_link_libraries(DiscordRunner PRIVATE iphlpapi ws2_32 shell32 dbghelp taskschd ole32 oleaut32)
+target_link_libraries(DiscordRunner PRIVATE iphlpapi ws2_32 shell32 dbghelp version comctl32 taskschd ole32 oleaut32)
 target_compile_definitions(DiscordRunner PRIVATE _WIN32_WINNT=0x0601 NOMINMAX)
 
 if(MSVC)
-    target_compile_options(DiscordRunner PRIVATE /W3 /O2 /utf-8 /Zi)
+    target_compile_options(DiscordRunner PRIVATE /W3 /utf-8 /Zi)
     # src/app.manifest (asInvoker) replaces the linker-generated UAC block; without
     # /MANIFESTUAC:NO mt.exe fails when merging manifests (error c1010001).
     target_link_options(DiscordRunner PRIVATE /MANIFESTUAC:NO /DEBUG)

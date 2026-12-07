@@ -16,7 +16,7 @@ enum StrId {
     STR_MENU_NO_PROCESSES,
     STR_MENU_START,
     STR_MENU_EXIT,
-
+    STR_MENU_ABOUT,
     // --- tunnel status indicator ---
     STR_STATE_RUNNING,
     STR_STATE_NO_PROXY,
@@ -73,7 +73,9 @@ enum StrId {
     STR_ERR_LANG_UNKNOWN,
     STR_ERR_NO_DISCORD_DIR,
     STR_WSASTARTUP_FAILED,
-
+    STR_ABOUT_TITLE,
+    STR_ABOUT_BODY,
+	
     // --- scheduled task (UAC-free launch) ---
     STR_TASK_NEED_ADMIN,
     STR_TASK_INSTALLED_LOGON,

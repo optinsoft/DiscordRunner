@@ -8,6 +8,7 @@ static const wchar_t* EN[STR_COUNT] = {
     /* STR_MENU_NO_PROCESSES */     L"Discord is not running",
     /* STR_MENU_START */            L"Start Discord",
     /* STR_MENU_EXIT */             L"Exit",
+    /* STR_MENU_ABOUT */            L"About...",
 
     /* STR_STATE_RUNNING */         L"Tunnel running",
     /* STR_STATE_NO_PROXY */        L"Tunnel: no proxy",
@@ -60,6 +61,8 @@ static const wchar_t* EN[STR_COUNT] = {
     /* STR_ERR_LANG_UNKNOWN */      L"Error: unknown language code: %hs (supported: en, ru)",
     /* STR_ERR_NO_DISCORD_DIR */    L"Discord install dir not found: %LOCALAPPDATA%\\Discord\\",
     /* STR_WSASTARTUP_FAILED */     L"WSAStartup failed",
+    /* STR_ABOUT_TITLE */          L"About DiscordRunner",
+    /* STR_ABOUT_BODY */           L"Discord Runner v%s\n\nLaunch desktop Discord client and route all of its traffic through a SOCKS5 proxy.\n\nAuthor: Vitaly Yakovlev, optinsoft\n<A HREF=\"%s\">%s</A>",
 
     /* STR_TASK_NEED_ADMIN */       L"Administrator rights are required to manage the scheduled task",
     /* STR_TASK_INSTALLED_LOGON */  L"Scheduled task \"DiscordRunner\" created: auto-start at logon, runs elevated (no UAC).\n"
@@ -71,7 +74,7 @@ static const wchar_t* EN[STR_COUNT] = {
     /* STR_TASK_REMOVED */          L"Scheduled task \"DiscordRunner\" removed",
     /* STR_TASK_REMOVE_FAILED */    L"Failed to remove the scheduled task",
 
-    /* STR_USAGE */                 L"DiscordRunner - launch Discord through a SOCKS5 proxy (DPI bypass)\n\n"
+    /* STR_USAGE */                 L"DiscordRunner - launch Discord through a SOCKS5 proxy\n\n"
                                     L"Usage: DiscordRunner.exe [socks5-proxy] [--no-udp] [--listen N] [--save] [--no-notify]\n"
                                     L"                 [--no-launch] [--verbose] [--console] [--lang en|ru] [--help]\n"
                                     L"                 [--install-task] [--remove-task]\n"
@@ -111,6 +114,7 @@ static const wchar_t* RU[STR_COUNT] = {
     /* STR_MENU_NO_PROCESSES */     L"Discord не запущен",
     /* STR_MENU_START */            L"Запустить Discord",
     /* STR_MENU_EXIT */             L"Выход",
+    /* STR_MENU_ABOUT */            L"О программе...",
 
     /* STR_STATE_RUNNING */         L"Туннель работает",
     /* STR_STATE_NO_PROXY */        L"Туннель: нет прокси",
@@ -163,6 +167,8 @@ static const wchar_t* RU[STR_COUNT] = {
     /* STR_ERR_LANG_UNKNOWN */      L"Ошибка: неизвестный код языка: %hs (поддерживаются en, ru)",
     /* STR_ERR_NO_DISCORD_DIR */    L"Не найден каталог установки Discord: %LOCALAPPDATA%\\Discord\\",
     /* STR_WSASTARTUP_FAILED */     L"Ошибка WSAStartup",
+    /* STR_ABOUT_TITLE */          L"О программе DiscordRunner",
+    /* STR_ABOUT_BODY */           L"DiscordRunner v%s\n\nЗапуск десктопного Discord и перенаправление его трафика через SOCKS5-прокси.\n\nАвтор: Vitaly Yakovlev, optinsoft\n<A HREF=\"%s\">%s</A>",
 
     /* STR_TASK_NEED_ADMIN */       L"Для управления назначенным заданием нужны права администратора",
     /* STR_TASK_INSTALLED_LOGON */  L"Назначенное задание \"DiscordRunner\" создано: автостарт при входе в систему, запуск без UAC.\n"
@@ -174,7 +180,7 @@ static const wchar_t* RU[STR_COUNT] = {
     /* STR_TASK_REMOVED */          L"Назначенное задание \"DiscordRunner\" удалено",
     /* STR_TASK_REMOVE_FAILED */    L"Не удалось удалить назначенное задание",
 
-    /* STR_USAGE */                 L"DiscordRunner - запуск Discord через SOCKS5-прокси (обход DPI)\n\n"
+    /* STR_USAGE */                 L"DiscordRunner - запуск Discord через SOCKS5-прокси\n\n"
                                     L"Использование: DiscordRunner.exe [socks5-прокси] [--no-udp] [--listen N] [--save] [--no-notify]\n"
                                     L"                 [--no-launch] [--verbose] [--console] [--lang en|ru] [--help]\n"
                                     L"                 [--install-task] [--remove-task]\n"

@@ -267,7 +267,7 @@ task, the shortcuts, the files and the "Apps & features" entry; the per-user dat
 5. **IPv4 is preferred**: IPv6 `/1` routes are installed only when the machine has a
    usable IPv6 default route on a physical interface. Otherwise all traffic (including
    v6 DNS answers) resolves to IPv4 dial-outs - no blackholed IPv6 dials.
-5. Discord is started; when it exits, the adapter, addresses and routes are removed.
+6. Discord is started; when it exits, the adapter, addresses and routes are removed.
 
 ## Limitations
 
@@ -280,7 +280,53 @@ task, the shortcuts, the files and the "Apps & features" entry; the per-user dat
   Without it use `--no-udp` (chat/images work, voice does not).
 - ICMP (ping) does not work through the tunnel.
 - If Windows Firewall blocks inbound connections to port 7800 from the Wintun network,
-  allow inbound connections for `DiscordRunner.exe`.
+  see the "Windows Firewall" section below.
+
+## Windows Firewall
+
+The local relay **accepts inbound connections** on the `listen` port (7800 by default):
+all intercepted traffic is reflected back into the Wintun network and arrives at the
+relay as inbound connections with the original server as the source.
+
+Windows Firewall rules are **per executable path**. A freshly installed copy at a new
+path (e.g. after a per-user install, or after moving the exe) has no allow rule, so
+inbound connections from the Wintun network get dropped **silently**: the tunnel is up,
+`target pid=... -> socks5` lines appear in the log, but no `tcp ... -> socks5` lines ever
+show up, and Discord cannot connect.
+
+Note: when the firewall shows its "Allow DiscordRunner to communicate..." prompt on the
+first launch, **closing the window (or pressing Cancel) makes Windows create a permanent
+Block rule** for that exe path - the classic cause of "the tunnel is up, the log looks
+fine, but nothing connects".
+
+**Check** (run elevated):
+
+```powershell
+Get-NetFirewallRule -Direction Inbound |
+    Where-Object { $_.Program -like "*DiscordRunner*" } | Format-List DisplayName, Program, Action
+```
+
+If a **Block** rule shows up, delete it and then create an allow rule:
+
+```powershell
+Get-NetFirewallRule -Direction Inbound |
+    Where-Object { $_.Program -like "*DiscordRunner*" -and $_.Action -eq "Block" } |
+    Remove-NetFirewallRule
+
+then create the allow rule below.
+
+New-NetFirewallRule -DisplayName "DiscordRunner Relay" `
+    -Direction Inbound -Program "$env:LOCALAPPDATA\DiscordRunner\DiscordRunner.exe" `
+    -Action Allow -Profile Any
+```
+
+(or `wf.msc` -> Inbound Rules -> New Rule -> Program -> `DiscordRunner.exe` -> Allow.)
+
+Notes:
+
+- the rule is per-path: repeat it for the build directory copy if you run both;
+- outbound connections are not affected (the default outbound policy is Allow);
+- the utility does **not** manage firewall rules itself.
 
 ## Structure
 
@@ -300,6 +346,10 @@ DiscordRunner/
     ├── app.ico / app.rc    ← icon and version info
     └── app.manifest        ← asInvoker (elevation on demand)
 ```
+
+## Author
+
+Vitaly Yakovlev, [optinsoft](https://github.com/optinsoft)
 
 ## License
 

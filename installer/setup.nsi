@@ -14,7 +14,7 @@
 ; =============================================================
 
 !define PRODUCT_NAME      "DiscordRunner"
-!define PRODUCT_VERSION   "1.0.1"
+!define PRODUCT_VERSION   "1.0.2"
 !define NSIS_ARCH         "x64"   ; the app is built x64-only (cmake -A x64)
 !define PRODUCT_PUBLISHER "DiscordRunner"
 

@@ -1,7 +1,7 @@
 // DiscordRunner - launches Discord with its traffic routed through a SOCKS5 proxy via Wintun.
 //
 // Problem: the desktop Discord client has no proxy support and ignores environment
-// variables, while its connections get blocked by DPI. Solution: a redirector
+// variables. Solution: a redirector
 // (Wintun backend, src/redirector_wintun.c) routes the TCP/UDP connections of
 // Discord.exe processes into a local relay (proxy.cpp), which sends them
 // through the SOCKS5 proxy.
@@ -17,6 +17,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
+#include <commctrl.h>
 #include <shellapi.h>
 #include <dbghelp.h>
 #include <taskschd.h>
@@ -54,11 +55,13 @@ struct MenuStatus { int kind; const wchar_t* text; };
 static MenuStatus g_status = { TUN_RED, L"Туннель не запущен" };
 #define IDM_STATUS  3
 #define IDM_EDIT    4
+#define IDM_ABOUT   5
 #define WM_ALREADY_RUNNING (WM_APP + 2)   /* second instance -> balloon in the first */   /* owner-draw item: tunnel status indicator (not clickable) */
 
 /* Tray (declared here because ctrl_handler needs them) */
 static HANDLE g_single_mutex = NULL;
 static HWND g_tray_wnd = NULL;
+static std::wstring g_exe_path_w;   /* own exe path: version info for the About box */
 static FILE* g_logfile = NULL;
 static std::wstring g_cfg_path;   /* DiscordRunner.json next to the exe */
 static ProxyConfig g_cfg;         /* snapshot of the effective settings */
@@ -153,7 +156,7 @@ static BOOL WINAPI ctrl_handler(DWORD type) {
 static bool is_admin() {
     HANDLE t;
     if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &t)) return false;
-    TOKEN_ELEVATION e; DWORD n = 0;
+    TOKEN_ELEVATION e{}; DWORD n = 0;
     BOOL ok = GetTokenInformation(t, TokenElevation, &e, sizeof e, &n);
     CloseHandle(t);
     return ok && e.TokenIsElevated;
@@ -176,8 +179,12 @@ static int __stdcall target_cb(uint32_t pid) {
     CloseHandle(h);
 
     {   /* once per process: which image and how it was classified (log - verbose only) */
-        std::lock_guard<std::mutex> l(g_seen_m);
-        if (g_seen.insert({ pid, r }).second && g_verbose)
+        bool first_seen;
+        {
+            std::lock_guard<std::mutex> lock(g_seen_m);
+            first_seen = g_seen.insert({ pid, r }).second;
+        }
+        if (first_seen && g_verbose)
             proxy_logw(S(STR_LOG_TARGET), pid, path, S(r ? STR_VIA_SOCKS5 : STR_VIA_DIRECT));
     }
     return r;
@@ -187,16 +194,16 @@ static int __stdcall target_cb(uint32_t pid) {
    install directory). seen = the redirector has already seen tunneled connections
    of this process (checkmark in the menu). */
 struct ChainProc {
-    DWORD pid;
+    DWORD pid = 0;
     std::wstring name;
-    bool seen;
+    bool seen = false;
 };
 
 static std::vector<ChainProc> list_chain() {
     std::vector<ChainProc> out;
     HANDLE s = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (s == INVALID_HANDLE_VALUE) return out;
-    PROCESSENTRY32W pe; pe.dwSize = sizeof pe;
+    PROCESSENTRY32W pe{}; pe.dwSize = sizeof pe;
     if (Process32FirstW(s, &pe)) {
         do {
             if (_wcsicmp(pe.szExeFile, L"discord.exe") != 0 &&
@@ -286,6 +293,117 @@ static void edit_config() {
 
 static void tray_balloon(const wchar_t* text);   /* fwd: определена ниже */
 
+/* The About dialog: name + version (from the exe resources) + author + URL.
+   The version string comes from VERSIONINFO (app.rc), so it stays in sync. */
+#define ABOUT_URL L"https://github.com/optinsoft/DiscordRunner"
+
+/* TaskDialog callback: opens the hyperlink (the GitHub URL) on click */
+static HRESULT CALLBACK AboutTaskDialogCallback(HWND hwnd, UINT msg,
+                                                WPARAM wParam, LPARAM lParam,
+                                                LONG_PTR lpRefData) {
+    if (msg == TDN_HYPERLINK_CLICKED) {
+        const wchar_t* url = (const wchar_t*)lpRefData;
+        ShellExecuteW(hwnd, L"open", url, NULL, NULL, SW_SHOWNORMAL);
+    }
+    return S_OK;
+}
+
+static void show_about() {
+    wchar_t ver[64] = L"1.0.0";
+
+    HMODULE hModule = GetModuleHandleW(NULL);
+    HRSRC hRes = FindResourceW(
+        hModule,
+        MAKEINTRESOURCEW(VS_VERSION_INFO),
+        MAKEINTRESOURCEW(16) // RT_VERSION
+    );
+
+    if (hRes) {
+        DWORD len = SizeofResource(hModule, hRes);
+        HGLOBAL hData = LoadResource(hModule, hRes);
+        void* data = hData ? LockResource(hData) : NULL;
+
+        if (data && len) {
+            wchar_t* value = NULL;
+            UINT vlen = 0;
+
+            VS_FIXEDFILEINFO* fixedInfo = nullptr;
+            UINT fixedInfoLen = 0;
+
+            if (VerQueryValueW(data, L"\\",
+                (void**)&fixedInfo, &fixedInfoLen) &&
+                fixedInfo && fixedInfoLen >= sizeof(VS_FIXEDFILEINFO))
+            {
+                DWORD ms = fixedInfo->dwProductVersionMS;
+                DWORD ls = fixedInfo->dwProductVersionLS;
+
+                swprintf_s(ver, L"%u.%u.%u.%u",
+                    HIWORD(ms), LOWORD(ms),
+                    HIWORD(ls), LOWORD(ls));
+            }
+
+            /* resource strings often look like "1, 0, 0, 0":
+               commas -> dots, then trim trailing zero components:
+               "1.0.0.0" -> "1.0.0" (keep at least major.minor) */
+
+            for (wchar_t* c = ver; *c; ++c)
+                if (*c == L',') *c = L'.';
+
+            for (;;) {
+                size_t n = wcslen(ver);
+                if (n >= 4 && wcscmp(ver + n - 2, L".0") == 0) {
+                    wchar_t tmp[64];
+                    wcsncpy_s(tmp, ver, _TRUNCATE);
+                    tmp[n - 2] = 0;
+
+                    int dots = 0;
+                    for (const wchar_t* c = tmp; *c; ++c)
+                        if (*c == L'.') dots++;
+
+                    if (dots >= 2) {
+                        wcscpy_s(ver, 64, tmp);
+                        continue;
+                    }
+                }
+                break;
+            }
+        }
+    }
+
+    std::wstring body;
+    {
+        wchar_t buf[512];
+        swprintf(buf, 512, S(STR_ABOUT_BODY), ver, ABOUT_URL, ABOUT_URL);
+        body = buf;
+    }
+
+    /* TaskDialog makes the URL clickable (opened on click) via TDF_ENABLE_HYPERLINKS
+       + the callback; MessageBox has no hyperlink support, so there the URL is
+       plain text (selectable, but not clickable - it is only a fallback path). */
+    TASKDIALOGCONFIG cfg;
+    memset(&cfg, 0, sizeof cfg);
+    cfg.cbSize = sizeof cfg;
+    cfg.hwndParent = g_tray_wnd;
+    cfg.hInstance = GetModuleHandleW(NULL);
+    cfg.dwFlags = TDF_ENABLE_HYPERLINKS | TDF_ALLOW_DIALOG_CANCELLATION;
+    cfg.pszWindowTitle = S(STR_ABOUT_TITLE);
+    cfg.pszMainInstruction = L"DiscordRunner";
+    cfg.pszContent = body.c_str();
+    cfg.dwCommonButtons = TDCBF_OK_BUTTON;
+    cfg.pszMainIcon = TD_INFORMATION_ICON;
+    /* required for clickable hyperlinks: opens the URL on click */
+    cfg.pfCallback = AboutTaskDialogCallback;
+    cfg.lpCallbackData = (LONG_PTR)ABOUT_URL;
+    int choice = 0;
+    HRESULT hr = TaskDialogIndirect(&cfg, &choice, NULL, NULL);
+    if (FAILED(hr)) {
+        /* fallback (ancient systems without comctl32 v6): plain MessageBox */
+        MessageBoxW(g_tray_wnd, body.c_str(), S(STR_ABOUT_TITLE),
+                    MB_OK | MB_ICONINFORMATION);
+    }
+    (void)choice;
+}
+
 static LRESULT CALLBACK tray_wndproc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
     if (m == g_wm_taskbar_created) {            /* explorer restarted - restore the icon */
         if (g_nid.cbSize) Shell_NotifyIconW(NIM_ADD, &g_nid);
@@ -313,6 +431,7 @@ static LRESULT CALLBACK tray_wndproc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
             AppendMenuW(menu, MF_STRING | ((g_tunnel_up && procs.empty()) ? 0 : MF_GRAYED),
                         IDM_LAUNCH, S(STR_MENU_START));
             AppendMenuW(menu, MF_STRING, IDM_EDIT, S(STR_MENU_EDIT_CONFIG));
+            AppendMenuW(menu, MF_STRING, IDM_ABOUT, S(STR_MENU_ABOUT));
             AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
             AppendMenuW(menu, MF_STRING, IDM_EXIT,  S(STR_MENU_EXIT));
             SetForegroundWindow(w);                 /* so the menu closes on a click elsewhere */
@@ -330,6 +449,9 @@ static LRESULT CALLBACK tray_wndproc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
             else if (cmd == IDM_EDIT) {
                 edit_config();
             }
+            else if (cmd == IDM_ABOUT) {
+                show_about();
+            }            
         }
         return 0;
     }
@@ -525,7 +647,7 @@ static DWORD WINAPI crash_reporter(LPVOID p) {
         if (wcscat_s(dmp, L"\\DiscordRunner.dmp") == 0) {
             HANDLE f = CreateFileW(dmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
             if (f != INVALID_HANDLE_VALUE) {
-                MINIDUMP_EXCEPTION_INFORMATION mei;
+                MINIDUMP_EXCEPTION_INFORMATION mei{};
                 mei.ThreadId = ci->tid;
                 mei.ExceptionPointers = &ci->ep;
                 mei.ClientPointers = FALSE;
@@ -539,7 +661,7 @@ static DWORD WINAPI crash_reporter(LPVOID p) {
 }
 
 static LONG WINAPI crash_filter(EXCEPTION_POINTERS* e) {
-    crash_info ci;
+    crash_info ci{};
     ci.code = e->ExceptionRecord->ExceptionCode;
     ci.addr = (DWORD64)e->ExceptionRecord->ExceptionAddress;
     ci.tid = GetCurrentThreadId();
@@ -971,6 +1093,7 @@ static int run_cmd(const wchar_t* exe, const std::wstring& args) {
     CloseHandle(pi.hThread);
     return (int)code;
 }
+
 
 /* Re-launch self elevated (runas). Used on demand: only when the tunnel (Wintun
    adapter + routes) or the task management actually needs administrator rights.
